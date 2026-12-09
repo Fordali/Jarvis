@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071426"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png"><title>JARVIS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#163e62,#071426 65%);color:#e8f5ff;font:16px system-ui;min-height:100vh}
+main{max-width:760px;margin:auto;padding:18px 14px calc(24px + env(safe-area-inset-bottom))}
+header{text-align:center;padding:20px 0 14px}.orb{width:100px;height:100px;border:2px solid #55c2ff;border-radius:50%;margin:auto;display:grid;place-items:center;box-shadow:0 0 28px #168bd477,inset 0 0 25px #168bd455;position:relative}
+.orb:before{content:"";position:absolute;inset:9px;border:1px solid #4db8ff88;border-radius:50%}.orb b{font-size:40px;color:#65caff}
+h1{letter-spacing:7px;color:#65caff;margin:12px 0 4px;font-size:29px}.sub{font-size:12px;letter-spacing:2px;color:#8daec8}
+.panel{background:#0b1c30eF;border:1px solid #1d4567;border-radius:18px;padding:14px;margin:12px 0}
+.chat{height:48vh;min-height:280px;max-height:500px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.msg{padding:11px 13px;border-radius:14px;max-width:90%;white-space:pre-wrap;line-height:1.45}.bot{align-self:flex-start;background:#122d47;border:1px solid #1c4b6d}.me{align-self:flex-end;background:#104b73}
+.controls{display:flex;gap:8px;margin-top:12px}input{min-width:0;flex:1;background:#061426;border:1px solid #285477;border-radius:12px;color:white;padding:13px;font:inherit}
+button{background:#103653;border:1px solid #2874a8;color:#eaf7ff;border-radius:12px;padding:12px 14px;font:inherit}button.primary{background:#087bb9}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.quick button{font-size:13px;padding:9px 11px}
+.note{font-size:12px;color:#91adc5;line-height:1.5}.state{color:#9dc8e7;font-size:13px;margin-top:8px}
+@media(max-width:420px){.controls{flex-wrap:wrap}.controls input{flex-basis:100%}.chat{height:48vh}}
+</style></head>
+<body><main>
+<header><div class="orb"><b>✧</b></div><h1>J.A.R.V.I.S.</h1><div class="sub">PERSONAL AI ASSISTANT</div><div class="state" id="state">Bağlanmaya hazır</div></header>
+<section class="panel">
+ <div class="chat" id="chat"><div class="msg bot">Merhaba. Ben JARVIS. Bana yazarak veya mikrofon düğmesiyle konuşarak ulaşabilirsin.</div></div>
+ <div class="controls"><input id="msg" placeholder="JARVIS'e mesaj yaz..." autocomplete="off"><button class="primary" id="send">Gönder</button><button id="mic" aria-label="Konuş">🎙️</button></div>
+ <div class="quick"><button id="voice">🔊 Sesli yanıt açık</button><button id="clear">Sohbeti temizle</button></div>
+</section>
+<p class="note">Sesli giriş ve okuma telefonunun tarayıcı/Türkçe ses desteğine bağlıdır. Bu sürüm sohbet asistanıdır; telefon ayarlarını veya diğer uygulamaları kontrol etmez.</p>
+</main>
+<script>
+const $=x=>document.getElementById(x);let history=[];let voiceOn=true;
+function add(t,c){let d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
+function say(t){if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=.96;u.pitch=.88;let vs=speechSynthesis.getVoices();let v=vs.find(x=>x.lang.toLowerCase().startsWith('tr')&&/male|erkek/i.test(x.name))||vs.find(x=>x.lang.toLowerCase().startsWith('tr'));if(v)u.voice=v;speechSynthesis.speak(u)}
+async function send(){let m=$('msg').value.trim();if(!m)return;$('msg').value='';add(m,'me');$('send').disabled=true;$('state').textContent='JARVIS düşünüyor...';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,history})});let data=await r.json();if(!r.ok)throw Error(data.detail||'Sunucu hatası');let a=data.reply;add(a,'bot');history.push({role:'user',content:m},{role:'assistant',content:a});history=history.slice(-12);say(a);$('state').textContent='Çevrimiçi'}catch(e){add('Bağlantı hatası: '+e.message,'bot');$('state').textContent='Bağlantı kontrol edilmeli'}finally{$('send').disabled=false}}
+$('send').onclick=send;$('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+$('voice').onclick=()=>{voiceOn=!voiceOn;$('voice').textContent=voiceOn?'🔊 Sesli yanıt açık':'🔇 Sesli yanıt kapalı';if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel()};
+$('clear').onclick=()=>{history=[];$('chat').innerHTML='';add('Sohbet temizlendi. Sana nasıl yardımcı olabilirim?','bot')};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){let rec=new SR();rec.lang='tr-TR';rec.interimResults=false;rec.onresult=e=>{$('msg').value=e.results[0][0].transcript;send()};rec.onerror=()=>{$('state').textContent='Mikrofon iznini kontrol et'};$('mic').onclick=()=>rec.start()}else{$('mic').disabled=true;$('mic').title='Bu tarayıcı sesli tanımayı desteklemiyor'}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/static/sw.js').catch(()=>{}));
+</script></body></html>
